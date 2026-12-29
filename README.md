@@ -4,6 +4,8 @@ A soundboard for Windows. It plays clips to your speakers and to a virtual micro
 
 You can trigger sounds by clicking, with global hotkeys while a game is focused, or from your phone.
 
+I made this because I couldn't find a soundboard app that was lightweight and still had the features I wanted.
+
 ## Try it
 
 Download the installer from the [latest release](https://github.com/ahad-hossin/Soundboard1O1/releases/latest) and run it. You need 64-bit Windows 10 or 11.
@@ -101,6 +103,8 @@ cargo run -p soundboard-core --example remote_dev 1234
 ```
 
 ## How I made it
+
+I learned Rust from YouTube tutorials.
 
 The app is built with [Tauri 2](https://tauri.app/). The code is in three parts:
 
