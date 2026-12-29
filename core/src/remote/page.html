@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0a0a0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
+<title>Soundboard</title>
+<style>
+:root{--bg:#0a0a0b;--surface:#141416;--surface-2:#1c1c1f;--border:#26262a;--text:#ededef;--dim:#8a8a93;--mute:#55555c;--accent:#f5b324;--danger:#ef4444;--radius:8px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font:13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top)}
+header{display:flex;align-items:center;gap:12px;height:48px;padding:0 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute);flex-shrink:0}
+.dot.on{background:var(--accent)}
+input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:28px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--border)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-8px;border-radius:50%;background:var(--text)}
+main{flex:1;overflow-y:auto;padding:8px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media (min-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+.tile{position:relative;aspect-ratio:1;border:0;border-radius:var(--radius);background:var(--c,var(--surface-2));overflow:hidden;text-align:left;padding:0;transition:transform .08s}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.tile .name{position:absolute;left:0;right:0;bottom:0;padding:8px;padding-top:24px;color:#fff;background:linear-gradient(to top,rgba(0,0,0,.72),transparent);font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .track{position:absolute;left:8px;right:8px;bottom:6px;height:2px;border-radius:1px;background:rgba(255,255,255,.2);pointer-events:none}
+.tile .sweep{display:block;height:100%;width:0;border-radius:1px;background:rgba(255,255,255,.85);animation:sweep linear forwards}
+.tile .sweep.indeterminate{width:100%;animation:pulse 1s ease-in-out infinite alternate}
+@keyframes sweep{from{width:0}to{width:100%}}
+@keyframes pulse{from{opacity:.4}to{opacity:.9}}
+.tile .bar{display:none;position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--c)}
+.tile.img .bar{display:block}
+.tile.playing{box-shadow:0 0 0 2px var(--accent)}
+.tile:active{transform:scale(.97)}
+.tile.folder,.tile.back{background:var(--surface);border:1px solid var(--border);color:var(--text)}
+.tile.folder{display:flex;flex-direction:column;padding:8px}
+.tile.folder .pv{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px}
+.tile.folder .pv i{border-radius:4px;background:var(--surface-2)}
+.tile.folder .fn{display:flex;align-items:baseline;gap:6px;margin-top:8px}
+.tile.folder .fn b{flex:1;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile.folder .fn small{color:var(--dim);font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tile.back{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--dim)}
+.tile.back span{font-size:24px;line-height:1}
+footer{flex-shrink:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+.stop{width:100%;height:44px;border:1px solid var(--danger);border-radius:var(--radius);background:transparent;color:var(--danger);font-weight:500}
+.stop.on{background:var(--danger);color:var(--text)}
+.empty{color:var(--dim);text-align:center;padding:48px 16px}
+#pin{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px}
+#pin.show{display:flex}
+.dots{display:flex;gap:10px;height:12px}
+.dots i{width:12px;height:12px;border-radius:50%;border:1px solid var(--dim)}
+.dots i.f{background:var(--text);border-color:var(--text)}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:10px}
+.pad button{height:56px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);font-size:20px}
+.pad button:active{background:var(--surface-2)}
+.pad button.ok{color:var(--accent);border-color:var(--accent)}
+#pinmsg{color:var(--danger);height:16px;font-size:12px}
+.hidden{display:none}
+.btn{flex-shrink:0;height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font-size:11px}
+.btn:active{background:var(--surface-2)}
+.pct{flex-shrink:0;width:36px;text-align:right;color:var(--dim);font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.tile{-webkit-touch-callout:none}
+#backdrop{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.55);display:none}
+#backdrop.show{display:block}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;display:none;flex-direction:column;gap:12px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border);border-radius:12px 12px 0 0}
+#sheet.show{display:flex}
+#sheetname{font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheetrow{display:flex;align-items:center;gap:12px}
+.done{width:100%;height:44px;background:var(--surface-2);font-size:13px}
+@media (orientation:landscape) and (max-height:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}
+#app.rotated{position:fixed;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;transform:rotate(90deg);transform-origin:top left;overflow:hidden}
+#app.rotated .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span id="dot" class="dot" title="Connection"></span>
+    <input id="master" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Master volume">
+    <span id="mpct" class="pct">80%</span>
+    <button id="rotate" class="btn" type="button">Rotate</button>
+    <button id="full" class="btn" type="button">Full</button>
+  </header>
+  <main>
+    <div id="grid" class="grid"></div>
+    <div id="empty" class="empty hidden">No sounds yet. Add some on the desktop app.</div>
+  </main>
+  <footer><button id="stop" class="stop" type="button">Stop All</button></footer>
+  <div id="backdrop"></div>
+  <div id="sheet" role="dialog" aria-label="Sound volume">
+    <div id="sheetname"></div>
+    <div class="sheetrow">
+      <input id="sheetvol" type="range" min="0" max="200" step="1" value="100" aria-label="Sound volume">
+      <span id="sheetpct" class="pct">100%</span>
+    </div>
+    <button id="sheetdone" class="btn done" type="button">Done</button>
+  </div>
+  <div id="pin">
+    <div class="dots" id="dots"></div>
+    <div id="pinmsg"></div>
+    <div class="pad" id="pad"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const grid = $("grid"), empty = $("empty"), master = $("master"), stop = $("stop"), dot = $("dot");
+  const pinScreen = $("pin"), dots = $("dots"), pad = $("pad"), pinMsg = $("pinmsg");
+  const mpct = $("mpct"), rotateBtn = $("rotate"), fullBtn = $("full"), app = $("app");
+  const backdrop = $("backdrop"), sheet = $("sheet"), sheetName = $("sheetname"), sheetVol = $("sheetvol"), sheetPct = $("sheetpct"), sheetDone = $("sheetdone");
+  const LONG_PRESS_MS = 450, MOVE_SLOP = 8, SEND_EVERY_MS = 80;
+  const ROTATE_KEY = "sb_rotate";
+  let sheetId = null, sheetDragging = false, lastSheetSend = 0, suppressClick = false;
+  const TOKEN_KEY = "sb_token";
+  let ws = null, backoff = 500, state = null, pinBuf = "", masterDragging = false;
+  let retryTimer = null, booting = false, lastMsg = Date.now();
+  // The desktop re-sends state every 15 s; silence past this means the socket is half-open.
+  const SILENCE_MS = 40000;
+
+  const token = () => localStorage.getItem(TOKEN_KEY);
+  const send = (msg) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); };
+  const buzz = () => { if (navigator.vibrate) navigator.vibrate(10); };
+  const pct = (v) => `${Math.round(v * 100)}%`;
+  const nextBackoff = () => { const b = backoff; backoff = Math.min(backoff * 2, 8000); return b; };
+
+  // Tile decoration for sounds without an image; mirrors `src/lib/decor.ts`.
+  const HIGHLIGHT = "radial-gradient(circle at 25% 20%, rgba(255,255,255,0.22), transparent 60%)";
+  const MOTIFS = [
+    ["radial-gradient(circle closest-side, rgba(255,255,255,0.12) 99%, transparent 100%)", "110% 110%", "-300% -350%", "no-repeat"],
+    ["radial-gradient(circle closest-side, transparent calc(100% - 4px), rgba(255,255,255,0.13) calc(100% - 3.5px), rgba(255,255,255,0.13) calc(100% - 0.5px), transparent 100%)", "70% 70%", "150% -33.333%", "no-repeat"],
+    ["linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.13) 40%, rgba(255,255,255,0.13) 58%, transparent 58%)", "100% 100%", "0 0", "no-repeat"],
+    ["radial-gradient(rgba(255,255,255,0.14) 1.5px, transparent 1.6px)", "14px 14px", "0 0", "repeat"],
+  ];
+  function motifIndex(id) {
+    let sum = 0;
+    for (let i = 0; i < id.length; i++) sum += id.charCodeAt(i);
+    return sum % MOTIFS.length;
+  }
+  function decorate(el, s) {
+    const st = el.style;
+    if (s.has_image) {
+      st.backgroundImage = st.backgroundSize = st.backgroundPosition = st.backgroundRepeat = "";
+      return;
+    }
+    const [image, size, position, repeat] = MOTIFS[motifIndex(s.id)];
+    st.backgroundImage = `${HIGHLIGHT}, ${image}`;
+    st.backgroundSize = `100% 100%, ${size}`;
+    st.backgroundPosition = `0 0, ${position}`;
+    st.backgroundRepeat = `no-repeat, ${repeat}`;
+  }
+
+  // The progress track lives only while the tile plays; a new play_seq replaces the node so the sweep restarts.
+  function syncSweep(el, s, isPlaying) {
+    let track = el.querySelector(".track");
+    if (!isPlaying) { if (track) track.remove(); return; }
+    const seq = String(s.play_seq);
+    const dur = s.duration_secs;
+    if (track && track.dataset.seq === seq) return;
+    if (track) track.remove();
+    track = document.createElement("span");
+    track.className = "track";
+    track.dataset.seq = seq;
+    track.setAttribute("aria-hidden", "true");
+    const fill = document.createElement("span");
+    fill.className = dur == null ? "sweep indeterminate" : "sweep";
+    if (dur != null) fill.style.animationDuration = `${dur}s`;
+    track.appendChild(fill);
+    el.appendChild(track);
+  }
+
+  // Folder shown on the phone; page memory only, so a reload starts on the top level.
+  let openFolder = null;
+  function viewItems() {
+    if (openFolder !== null && !state.folders.some((f) => f.id === openFolder)) openFolder = null;
+    const items = [];
+    if (openFolder === null) for (const f of state.folders) items.push({ key: "f:" + f.id, folder: f });
+    else items.push({ key: "back" });
+    for (const s of state.sounds) if ((s.folder ?? null) === openFolder) items.push({ key: s.id, sound: s });
+    return items;
+  }
+  function openView(id) {
+    openFolder = id;
+    buzz();
+    grid.parentElement.scrollTop = 0;
+    render();
+  }
+  function newSoundTile(s) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "tile";
+    el.dataset.id = s.id;
+    el.dataset.key = s.id;
+    el.addEventListener("click", () => {
+      // The click that ends a long-press must not also play the sound.
+      if (suppressClick) { suppressClick = false; return; }
+      el.classList.add("playing"); buzz(); send({ type: "play", id: el.dataset.id });
+    });
+    wireLongPress(el);
+    const name = document.createElement("span");
+    name.className = "name";
+    el.appendChild(name);
+    // After the name so the color bar paints above the scrim and keeps its true color.
+    const bar = document.createElement("span");
+    bar.className = "bar";
+    bar.setAttribute("aria-hidden", "true");
+    el.appendChild(bar);
+    return el;
+  }
+  function syncSoundTile(el, s, playing) {
+    const wantImg = s.has_image ? `/img/${s.id}` : "";
+    let img = el.querySelector("img");
+    if (wantImg && !img) { img = document.createElement("img"); img.alt = ""; el.prepend(img); }
+    if (!wantImg && img) img.remove();
+    if (img && img.getAttribute("src") !== wantImg) img.src = wantImg;
+    el.querySelector(".name").textContent = s.name;
+    el.setAttribute("aria-label", s.name);
+    el.style.setProperty("--c", s.color);
+    decorate(el, s);
+    el.classList.toggle("img", s.has_image);
+    el.classList.toggle("playing", playing.has(s.id));
+    syncSweep(el, s, playing.has(s.id));
+  }
+  function newFolderTile(f) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "tile folder";
+    el.dataset.key = "f:" + f.id;
+    el.dataset.folder = f.id;
+    el.innerHTML = '<span class="pv" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="fn"><b></b><small></small></span>';
+    el.addEventListener("click", () => openView(el.dataset.folder));
+    return el;
+  }
+  function syncFolderTile(el, f, playing) {
+    const inside = state.sounds.filter((s) => s.folder === f.id);
+    el.querySelector("b").textContent = f.name;
+    el.querySelector("small").textContent = String(inside.length);
+    el.setAttribute("aria-label", `${f.name}, ${inside.length} ${inside.length === 1 ? "sound" : "sounds"}`);
+    el.querySelectorAll(".pv i").forEach((dot, i) => { dot.style.background = inside[i] ? inside[i].color : ""; });
+    el.classList.toggle("playing", inside.some((s) => playing.has(s.id)));
+  }
+  function newBackTile() {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "tile back";
+    el.dataset.key = "back";
+    el.setAttribute("aria-label", "Back");
+    el.innerHTML = '<span aria-hidden="true">←</span>Back';
+    el.addEventListener("click", () => openView(null));
+    return el;
+  }
+  function render() {
+    if (!state) return;
+    if (!masterDragging) { master.value = state.master_volume; mpct.textContent = pct(state.master_volume); }
+    const playing = new Set(state.playing);
+    stop.classList.toggle("on", playing.size > 0);
+    const items = viewItems();
+    empty.classList.toggle("hidden", items.length > 0);
+    // Drop tiles not in this view before the walk, so the cursor never rests on a stale
+    // node (which would make every live tile after it look out of place and get moved).
+    const live = new Set(items.map((it) => it.key));
+    for (const el of [...grid.children]) if (!live.has(el.dataset.key)) el.remove();
+    // Walk the grid in view order and move a node only when it is out of place: moving a
+    // node restarts its CSS animations, which would reset every running sweep on each state push.
+    let cursor = grid.firstElementChild;
+    for (const it of items) {
+      let el = grid.querySelector(`[data-key="${CSS.escape(it.key)}"]`);
+      if (!el) el = it.sound ? newSoundTile(it.sound) : it.folder ? newFolderTile(it.folder) : newBackTile();
+      if (it.sound) syncSoundTile(el, it.sound, playing);
+      else if (it.folder) syncFolderTile(el, it.folder, playing);
+      if (el === cursor) cursor = cursor.nextElementSibling;
+      else grid.insertBefore(el, cursor);
+    }
+    syncSheet();
+  }
+  // Long-press a tile (450 ms, moving less than 8 px) to open the volume sheet instead of playing.
+  function wireLongPress(el) {
+    let timer = null, x0 = 0, y0 = 0;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      cancel();
+      x0 = e.clientX; y0 = e.clientY;
+      timer = setTimeout(() => { timer = null; suppressClick = true; openSheet(el.dataset.id); }, LONG_PRESS_MS);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > MOVE_SLOP) cancel();
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(ev, cancel);
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+  // With a mouse the release lands on the backdrop and no click reaches the tile, so a stale
+  // suppress flag would eat the next real tap; clear it shortly after any release.
+  const clearSuppressSoon = () => { if (suppressClick) setTimeout(() => { suppressClick = false; }, 300); };
+  document.addEventListener("pointerup", clearSuppressSoon, true);
+  document.addEventListener("pointercancel", clearSuppressSoon, true);
+
+  function soundById(id) { return state && state.sounds.find((s) => s.id === id); }
+
+  function openSheet(id) {
+    const s = soundById(id);
+    if (!s) return;
+    sheetId = id;
+    sheetDragging = false;
+    sheetName.textContent = s.name;
+    sheetVol.value = Math.round(s.volume * 100);
+    sheetPct.textContent = pct(s.volume);
+    backdrop.classList.add("show");
+    sheet.classList.add("show");
+    buzz();
+  }
+
+  function closeSheet() {
+    sheetId = null;
+    sheetDragging = false;
+    backdrop.classList.remove("show");
+    sheet.classList.remove("show");
+  }
+
+  // Called after every state push: follow the sound's name/volume unless the user is dragging.
+  function syncSheet() {
+    if (sheetId === null) return;
+    const s = soundById(sheetId);
+    if (!s) { closeSheet(); return; }
+    sheetName.textContent = s.name;
+    if (!sheetDragging) { sheetVol.value = Math.round(s.volume * 100); sheetPct.textContent = pct(s.volume); }
+  }
+
+  function sendSheetVolume() {
+    if (sheetId === null) return;
+    const value = Number(sheetVol.value) / 100;
+    const s = soundById(sheetId);
+    if (s) s.volume = value;
+    lastSheetSend = Date.now();
+    send({ type: "set_sound_volume", id: sheetId, value });
+  }
+  sheetVol.addEventListener("pointerdown", () => { sheetDragging = true; });
+  sheetVol.addEventListener("input", () => {
+    sheetPct.textContent = `${sheetVol.value}%`;
+    if (Date.now() - lastSheetSend >= SEND_EVERY_MS) sendSheetVolume();
+  });
+  sheetVol.addEventListener("change", () => { sendSheetVolume(); sheetDragging = false; });
+  sheetVol.addEventListener("pointerup", () => { sheetDragging = false; });
+  sheetVol.addEventListener("pointercancel", () => { sheetDragging = false; });
+  sheetDone.addEventListener("click", closeSheet);
+  backdrop.addEventListener("click", closeSheet);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+  // Rotate: try a real orientation lock (installed PWA / fullscreen); otherwise rotate the page with CSS.
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } },
+    del: (k) => { try { localStorage.removeItem(k); } catch { /* storage blocked */ } },
+  };
+  const setRotated = (on) => { app.classList.toggle("rotated", on); if (on) store.set(ROTATE_KEY, "1"); else store.del(ROTATE_KEY); };
+  if (store.get(ROTATE_KEY) === "1") setRotated(true);
+  rotateBtn.addEventListener("click", async () => {
+    buzz();
+    if (app.classList.contains("rotated")) { setRotated(false); return; }
+    const o = screen.orientation;
+    const landscape = o && o.type ? o.type.startsWith("landscape") : window.innerWidth > window.innerHeight;
+    if (o && typeof o.lock === "function") {
+      try { await o.lock(landscape ? "portrait" : "landscape"); return; } catch { /* not allowed here; fall back */ }
+    }
+    setRotated(true);
+  });
+
+  // Full screen: the Fullscreen API where it exists (Android browsers, desktop). iPhone Safari has
+  // none for pages, so there the button explains the home-screen route instead.
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const syncFullLabel = () => { fullBtn.textContent = fsElement() ? "Exit full" : "Full"; };
+  document.addEventListener("fullscreenchange", syncFullLabel);
+  document.addEventListener("webkitfullscreenchange", syncFullLabel);
+  if (standalone()) fullBtn.classList.add("hidden"); // already edge to edge as an installed app
+  fullBtn.addEventListener("click", async () => {
+    buzz();
+    const root = document.documentElement;
+    try {
+      if (fsElement()) {
+        await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
+      } else if (root.requestFullscreen) {
+        await root.requestFullscreen({ navigationUI: "hide" });
+      } else if (root.webkitRequestFullscreen) {
+        root.webkitRequestFullscreen();
+      } else {
+        pinMsgFlash("Full screen: use Share, then Add to Home Screen");
+      }
+    } catch {
+      pinMsgFlash("Full screen was blocked by the browser");
+    }
+  });
+  let flashTimer = null;
+  function pinMsgFlash(text) {
+    // Reuse the empty-state line as a transient notice so no extra element is needed.
+    const prev = empty.textContent, wasHidden = empty.classList.contains("hidden");
+    empty.textContent = text; empty.classList.remove("hidden");
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { empty.textContent = prev; empty.classList.toggle("hidden", wasHidden); }, 3000);
+  }
+
+  async function status() {
+    const t = token();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const r = await fetch(`/auth/status${t ? "?token=" + encodeURIComponent(t) : ""}`, { cache: "no-store", signal: ctrl.signal });
+      if (!r.ok) throw new Error("status " + r.status);
+      return await r.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function scheduleBoot() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(boot, nextBackoff());
+  }
+
+  async function boot() {
+    if (booting) return;
+    booting = true;
+    try {
+      const s = await status();
+      if (s.pin_required && !s.token_valid) { localStorage.removeItem(TOKEN_KEY); showPin(); return; }
+      connect();
+    } catch {
+      dot.classList.remove("on");
+      scheduleBoot();
+    } finally {
+      booting = false;
+    }
+  }
+
+  function connect() {
+    if (ws) return;
+    const t = token();
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    const sock = new WebSocket(`${proto}://${location.host}/ws${t ? "?token=" + encodeURIComponent(t) : ""}`);
+    ws = sock;
+    lastMsg = Date.now();
+    sock.onopen = () => { if (ws !== sock) return; lastMsg = Date.now(); backoff = 500; dot.classList.add("on"); pinScreen.classList.remove("show"); };
+    sock.onmessage = (e) => { if (ws !== sock) return; lastMsg = Date.now(); const m = JSON.parse(e.data); if (m.type === "state") { state = m; render(); } };
+    sock.onclose = () => { if (ws !== sock) return; dot.classList.remove("on"); ws = null; scheduleBoot(); };
+    sock.onerror = () => { if (ws !== sock) return; sock.close(); };
+  }
+
+  // Forget the socket right away: on a half-open connection close() may not fire onclose for minutes.
+  function dropSocket() {
+    const sock = ws;
+    ws = null;
+    dot.classList.remove("on");
+    if (sock) { try { sock.close(); } catch { /* already closed */ } }
+  }
+
+  function drawDots() {
+    dots.innerHTML = "";
+    for (let i = 0; i < Math.max(4, pinBuf.length); i++) {
+      const d = document.createElement("i");
+      if (i < pinBuf.length) d.className = "f";
+      dots.appendChild(d);
+    }
+  }
+
+  function showPin() { pinBuf = ""; pinMsg.textContent = ""; drawDots(); pinScreen.classList.add("show"); }
+
+  async function submitPin() {
+    let r = null;
+    try {
+      r = await fetch("/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pin: pinBuf }) });
+    } catch { /* network */ }
+    if (r && r.ok) {
+      const { token: t } = await r.json();
+      localStorage.setItem(TOKEN_KEY, t);
+      pinScreen.classList.remove("show");
+      backoff = 500;
+      clearTimeout(retryTimer);
+      connect();
+      return;
+    }
+    pinMsg.textContent = r && r.status === 429 ? "Too many attempts. Wait a minute." : r ? "Wrong PIN" : "No connection";
+    pinBuf = "";
+    drawDots();
+  }
+
+  for (const k of ["1","2","3","4","5","6","7","8","9","⌫","0","OK"]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = k;
+    if (k === "OK") b.className = "ok";
+    b.addEventListener("click", () => {
+      buzz();
+      if (k === "⌫") pinBuf = pinBuf.slice(0, -1);
+      else if (k === "OK") { if (pinBuf.length >= 4) submitPin(); return; }
+      else if (pinBuf.length < 8) pinBuf += k;
+      pinMsg.textContent = "";
+      drawDots();
+    });
+    pad.appendChild(b);
+  }
+
+  // Send once per gesture, not per input tick: each send is a config change on the desktop.
+  const commitMaster = () => { masterDragging = false; send({ type: "set_master_volume", value: Number(master.value) }); };
+  master.addEventListener("pointerdown", () => { masterDragging = true; });
+  master.addEventListener("input", () => { mpct.textContent = pct(Number(master.value)); });
+  master.addEventListener("pointerup", commitMaster);
+  master.addEventListener("change", commitMaster);
+  master.addEventListener("pointercancel", () => { masterDragging = false; });
+  stop.addEventListener("click", () => { buzz(); send({ type: "stop_all" }); });
+  setInterval(() => {
+    if (ws && Date.now() - lastMsg > SILENCE_MS) { dropSocket(); scheduleBoot(); }
+  }, 10000);
+  // Back from the background the old socket is often dead without knowing it; always reconnect.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    dropSocket();
+    clearTimeout(retryTimer);
+    backoff = 500;
+    boot();
+  });
+  boot();
+})();
+</script>
+</body>
+</html>
