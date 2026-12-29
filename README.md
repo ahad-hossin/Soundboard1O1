@@ -6,6 +6,8 @@ You can trigger sounds by clicking, with global hotkeys while a game is focused,
 
 I made this because I couldn't find a soundboard app that was lightweight and still had the features I wanted.
 
+![Soundboard main window with sound tiles, folders and hotkeys](screenshots/01-main.png)
+
 ## Try it
 
 Download the installer from the [latest release](https://github.com/ahad-hossin/Soundboard1O1/releases/latest) and run it. You need 64-bit Windows 10 or 11.
@@ -22,6 +24,8 @@ Then:
 
 Soundboard picks your speakers and microphone for you. Change them in Settings if it guessed wrong.
 
+<img src="screenshots/05-settings.png" alt="Settings panel with speakers, virtual mic and microphone" width="700">
+
 ## Features
 
 ### Playing sounds
@@ -37,6 +41,10 @@ Soundboard picks your speakers and microphone for you. Change them in Settings i
 - Bass boost is in the same menu, from 0 to 100%.
 - Tiles get different colors automatically. You can pick another color or use an image.
 - Drag tiles to reorder them, or group them into folders. Ctrl+click selects several tiles to move at once.
+
+<img src="screenshots/02-tile-menu.png" alt="Right-click menu on a sound tile" width="700">
+
+<img src="screenshots/03-trim-editor.png" alt="Trim editor with a waveform" width="700">
 
 ### Adding a sound from a link
 
@@ -55,6 +63,11 @@ winget install -e --id Gyan.FFmpeg
 ### Phone remote
 
 Open the Remote panel and scan the QR code. Your phone shows the same tiles and folders in its browser, with nothing to install. Tap a tile to play it, or hold it to change its volume.
+
+<p>
+  <img src="screenshots/04-phone-remote-panel.png" alt="Remote panel with a QR code" height="400">
+  <img src="screenshots/06-phone.png" alt="Phone remote in a mobile browser" height="400">
+</p>
 
 The phone and PC have to be on the same Wi-Fi. If the page won't load, press Allow through Windows Firewall in the Remote panel.
 
